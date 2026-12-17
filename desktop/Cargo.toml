@@ -5,7 +5,7 @@ edition = "2021"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["webview-data-url"] }
 tauri-plugin-single-instance = "2"
 serde_json = "1"
 uuid = { version = "1", features = ["v4"] }

@@ -192,13 +192,25 @@ class PaperRequestHandler(SimpleHTTPRequestHandler):
             if not token or self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}" or not secrets.compare_digest(given.encode(), token.encode()):
                 self._send_json(403, {"ok": False, "error": "无效会话"})
                 return
-            self.send_response(302)
+            # WKWebView can omit a Strict cookie on a redirect from the data:
+            # startup page. Commit a same-origin document before loading /app/.
+            html = "text/html" in self.headers.get("Accept", "").lower()
+            body = (b'<!doctype html><meta http-equiv="refresh" content="0;url=/app/">'
+                    if html else b"")
+            self.send_response(200 if html else 302)
             self.send_header("Set-Cookie", f"openpaper_{self.server.server_port}={token}; HttpOnly; SameSite=Strict; Path=/")
-            self.send_header("Location", "/app/")
+            if html:
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+            else:
+                self.send_header("Location", "/app/")
+            self.send_header("Vary", "Accept")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Content-Length", "0")
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
+            if body:
+                self.wfile.write(body)
             return
         if not self._desktop_access(): return
         parsed = urlparse(self.path)
@@ -693,7 +705,14 @@ def main(argv=None):
     # native stream cannot start. Use the portable observer by default on macOS;
     # OPENPAPER_POLLING_WATCHER=0 is an explicit diagnostic opt-in to native events.
     polling = os.environ.get("OPENPAPER_POLLING_WATCHER", "1" if sys.platform == "darwin" else "0") == "1"
-    observer = PollingObserver(timeout=2) if polling else Observer()
+    # The Windows event reader can wait a full batch interval on shutdown.
+    # Leave time for HTTP shutdown and interpreter cleanup before host restart.
+    if polling:
+        observer = PollingObserver(timeout=2)
+    elif args.desktop and sys.platform == "win32":
+        observer = Observer(timeout=0.2)
+    else:
+        observer = Observer()
     serving = False
     watching = False
     old_signals = {}
@@ -707,7 +726,9 @@ def main(argv=None):
         observer.schedule(handler, paths.papers, recursive=True)
         observer.start()
         watching = True
-        http_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        http_thread = threading.Thread(target=httpd.serve_forever,
+                                       kwargs={"poll_interval": 0.1 if args.desktop else 0.5},
+                                       daemon=True)
         http_thread.start()
         serving = True
         if threading.current_thread() is threading.main_thread():

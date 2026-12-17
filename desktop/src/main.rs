@@ -119,6 +119,8 @@ fn main() {
         .manage(Backend(Mutex::new(None)))
         .setup(|app| {
             let handle = app.handle().clone();
+            #[cfg(target_os = "macos")]
+            lifecycle::install_quit_menu(&handle)?;
             let navigation_handle = handle.clone();
             WebviewWindowBuilder::new(
                 app,

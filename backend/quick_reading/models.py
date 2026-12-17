@@ -463,10 +463,10 @@ def _figure_summary_limit(depth):
     return 220
 
 
-def _compact_figure_summary(*values):
+def _compact_figure_summary(*values, limit=420):
     parts = []
     for value in values:
-        text = clean_figure_summary(value, "", 420)
+        text = clean_figure_summary(value, "", limit)
         if text and text != MISSING_TEXT and text not in parts:
             parts.append(text)
     return " ".join(parts) if parts else MISSING_TEXT
@@ -490,6 +490,7 @@ def _summary_from_item(item, asset, limit=220):
         item.get("supports_claim") or item.get("what_it_proves"),
         item.get("relation_to_method_or_experiment") or item.get("why_important"),
         item.get("misread_risks"),
+        limit=None if limit is None else 420,
     )
     if summary != MISSING_TEXT and not _caption_like_english_summary(summary, asset):
         return summary
@@ -542,11 +543,11 @@ def _match_figure_asset(item, by_id, by_page, by_label, by_ref, used_asset_ids):
     return {}
 
 
-def normalize_figure_insights(value, figure_assets, depth="standard"):
+def normalize_figure_insights(value, figure_assets, depth="standard", *, preserve_cached_text=False):
     by_id, by_page, by_label, by_ref = _asset_maps(figure_assets)
     insights = []
     used_asset_ids = set()
-    summary_limit = _figure_summary_limit(depth)
+    summary_limit = None if preserve_cached_text else _figure_summary_limit(depth)
     has_model_items = isinstance(value, list)
     if has_model_items:
         for item in value:

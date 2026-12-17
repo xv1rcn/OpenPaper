@@ -35,6 +35,19 @@ fn is_service_url(url: &tauri::Url, port: u16) -> bool {
         && url.password().is_none()
 }
 
+// WebKitGTK sends <a download> object URLs through the navigation policy.
+// Match only this service's serialized origin and a canonical object identifier.
+#[cfg(any(target_os = "linux", test))]
+fn is_service_blob(url: &tauri::Url, port: u16) -> bool {
+    if port == 0 || url.scheme() != "blob" {
+        return false;
+    }
+    let prefix = format!("blob:http://127.0.0.1:{port}/");
+    url.as_str()
+        .strip_prefix(&prefix)
+        .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok_and(|uuid| uuid.to_string() == id))
+}
+
 pub fn allow_navigation(app: &AppHandle, url: &tauri::Url) -> bool {
     let state = app.state::<Lifecycle>();
     if url == &status_url(false) || url == &status_url(true) {
@@ -46,6 +59,11 @@ pub fn allow_navigation(app: &AppHandle, url: &tauri::Url) -> bool {
         return false;
     }
     let port = state.port.load(Ordering::SeqCst);
+    #[cfg(target_os = "linux")]
+    if state.ui_ready.load(Ordering::SeqCst) && is_service_blob(url, port) {
+        // A download leaves the current document and its close guard in place.
+        return true;
+    }
     if !is_service_url(url, port) {
         return false;
     }
@@ -69,6 +87,32 @@ pub fn allow_navigation(app: &AppHandle, url: &tauri::Url) -> bool {
             true
         }
     }
+}
+
+#[cfg(target_os = "macos")]
+pub fn install_quit_menu(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    use tauri::menu::MenuItem;
+    // Tauri's macOS default app submenu ends with the native terminate:
+    // action, which can quit before the WebView replies to a close request.
+    let menus = app.menu().ok_or("missing macOS menu")?.items()?;
+    let menu = menus
+        .first()
+        .and_then(|item| item.as_submenu())
+        .ok_or("missing app menu")?;
+    let items = menu.items()?;
+    let quit = items
+        .last()
+        .and_then(|item| item.as_predefined_menuitem())
+        .ok_or("missing Quit item")?;
+    let guarded = MenuItem::with_id(app, "openpaper-quit", quit.text()?, true, Some("Cmd+Q"))?;
+    menu.remove(quit)?;
+    menu.append(&guarded)?;
+    app.on_menu_event(|app, event| {
+        if event.id().as_ref() == "openpaper-quit" && !request_close(app) {
+            app.exit(0);
+        }
+    });
+    Ok(())
 }
 
 pub fn request_close(app: &AppHandle) -> bool {
@@ -104,6 +148,28 @@ pub fn backend_failed(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn object_urls_require_current_origin_and_canonical_id() {
+        let id = "a9a06a49-165f-48cc-a22b-049dd01c790d";
+        let valid = format!("blob:http://127.0.0.1:54321/{id}");
+        let url = valid.parse().unwrap();
+        assert!(is_service_blob(&url, 54321));
+        assert!(!is_service_blob(&url, 0));
+        assert!(!is_service_blob(&url, 54322));
+        assert!(!is_service_url(&url, 54321));
+        for candidate in [
+            format!("blob:http://example.com:54321/{id}"),
+            format!("blob:http://127.0.0.1:54321@other.test/{id}"),
+            format!("blob:null/{id}"),
+            format!("{valid}/desktop/close-approved"),
+            format!("{valid}?query"),
+            format!("{valid}#fragment"),
+            valid.replace(id, "bad-id"),
+        ] {
+            assert!(!is_service_blob(&candidate.parse().unwrap(), 54321));
+        }
+    }
+
     #[test]
     fn lifecycle_actions_are_restricted_to_current_service_origin() {
         assert!(is_service_url(

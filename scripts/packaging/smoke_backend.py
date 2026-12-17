@@ -8,13 +8,17 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
+
+if __package__:
+    from .bundle_temp import temporary_bundle
+else:
+    from bundle_temp import temporary_bundle
 
 
 def main():
     source = Path(sys.argv[1]).resolve()
-    with tempfile.TemporaryDirectory(prefix='openpaper-frozen-') as temp:
+    with temporary_bundle(prefix='openpaper-frozen-') as temp:
         root = Path(temp)
         bundle = root / '应用 bundle'
         shutil.copytree(source, bundle, symlinks=True)

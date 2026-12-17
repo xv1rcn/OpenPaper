@@ -1,4 +1,18 @@
 import { test, expect } from "./fixtures";
+test("PDF.js renders without native Map upsert methods (WebKitGTK 2.48)", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    for (const prototype of [Map.prototype, WeakMap.prototype]) {
+      Reflect.deleteProperty(prototype, "getOrInsert");
+      Reflect.deleteProperty(prototype, "getOrInsertComputed");
+    }
+  });
+  await page.goto("/app/?file_key=fixture-2.pdf");
+  await expect(page.locator(".pdfViewer canvas").first()).toBeVisible();
+  await expect(page.locator(".textLayer").first()).toContainText("Exploring");
+});
+
 test("PDF.js renders, searches, navigates and restores zoom without remote assets", async ({
   page,
 }) => {

@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { viewState } from "@/lib/view-state";
 import { onMounted, onUnmounted, ref, watch } from "vue";
+// WebKitGTK 2.48 lacks Map.getOrInsertComputed. Keep viewer and worker on the same compatibility build.
 import {
   getDocument,
   GlobalWorkerOptions,
   type PDFDocumentLoadingTask,
-} from "pdfjs-dist";
+} from "pdfjs-dist/legacy/build/pdf.mjs";
 import {
   EventBus,
   PDFViewer,
   PDFLinkService,
   PDFFindController,
-} from "pdfjs-dist/web/pdf_viewer.mjs";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import "pdfjs-dist/web/pdf_viewer.css";
+} from "pdfjs-dist/legacy/web/pdf_viewer.mjs";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import "pdfjs-dist/legacy/web/pdf_viewer.css";
 GlobalWorkerOptions.workerSrc = workerUrl;
 const props = defineProps<{ src: string; page: number; storageKey: string }>();
 const emit = defineEmits<{ page: [page: number] }>();

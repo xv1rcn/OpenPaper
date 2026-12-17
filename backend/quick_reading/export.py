@@ -222,10 +222,14 @@ def _build_experiment_section(content):
 def _build_figure_section(content, speed_read, workspace_root):
     cards = []
     options = speed_read.get("options") if isinstance(speed_read.get("options"), dict) else {}
+    source = content.get("figure_insights")
+    if not isinstance(source, list):
+        source = content.get("core_figures")
     figure_items = normalize_figure_insights(
-        content.get("figure_insights"),
+        source,
         speed_read.get("candidate_pages") or [],
         options.get("depth") or "standard",
+        preserve_cached_text=True,
     )
     for item in figure_items:
         if not isinstance(item, dict):
@@ -364,6 +368,8 @@ body {{ margin: 0; font-family: {FONT_STACK}; color: #{TEXT}; background: #fff; 
 h1 {{ color: #111827; font-size: 27pt; line-height: 1.22; margin: 0 0 16px; letter-spacing: 0; }}
 .meta {{ color: #{MUTED}; font-size: 10pt; line-height: 1.7; }}
 .section {{ page-break-before: auto; margin: 0 0 14mm; }}
+.section:last-child {{ margin-bottom: 0; }}
+.cards:empty {{ display: none; }}
 h2 {{ color: #111827; font-size: 18pt; line-height: 1.3; margin: 0 0 9mm; break-after: avoid; border-bottom: 1px solid #{BORDER}; padding-bottom: 4mm; }}
 h3 {{ color: #111827; font-size: 12pt; margin: 0; line-height: 1.35; break-after: avoid; }}
 p {{ margin: 0 0 6px; }}
@@ -373,7 +379,9 @@ li {{ margin: 0 0 5px; }}
 .cards {{ display: block; }}
 .card {{ border: 1px solid #{BORDER}; border-radius: 8px; background: #{SURFACE_SOFT}; padding: 10px 12px; margin: 0 0 9px; break-inside: avoid; page-break-inside: avoid; }}
 .card-head {{ display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; margin-bottom: 5px; }}
-.card p {{ margin: 4px 0; }}
+.card p {{ margin: 4px 0; overflow-wrap: anywhere; }}
+.card:has(.figure-image, .image-placeholder) {{ break-inside: auto; }}
+.figure-image, .image-placeholder, .card-head {{ break-after: avoid; }}
 .page-ref, .tag {{ display: inline-flex; color: #{ACCENT}; background: #eef2ff; border-radius: 999px; padding: 1px 7px; font-size: 8.5pt; font-weight: 600; white-space: nowrap; }}
 .tags {{ display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }}
 .figure-image {{ width: 100%; max-height: 118mm; object-fit: contain; display: block; background: #eef2f7; border-radius: 6px; margin-bottom: 8px; }}
@@ -466,13 +474,25 @@ def _try_add_pdf_footer(pdf_path, document):
             pass
 
 
-def _export_pdf(document, workspace_root, quick_reading_cache_dir):
+def _print_pdf(command, *, windows):
+    # Edge can leave background processes holding inherited pipe handles. In
+    # particular, subprocess.run(timeout=...) drains those pipes after killing
+    # the direct child on Windows. Keep the desktop control pipe private too.
+    if windows:
+        command = [command[0], "--no-first-run", "--no-default-browser-check",
+                   "--disable-background-mode", "--disable-extensions", *command[1:]]
+        return subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=120)
+    return subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True, timeout=120)
+
+
+def _export_pdf(document):
     browser = find_browser_executable()
     if not browser:
         return _Result(500, {"ok": False, "error": "未找到 Edge/Chrome/Chromium，可安装浏览器或设置 OPENPAPER_BROWSER_PATH 后重试"})
-    cache_dir = os.path.abspath(paper_cache_dir(document.file_key, workspace_root, quick_reading_cache_dir))
-    os.makedirs(cache_dir, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="export_", dir=cache_dir) as temp_dir:
+    # Keep Edge's profile and temporary PDFs outside the watched library.
+    with tempfile.TemporaryDirectory(prefix="openpaper-print-") as temp_dir:
         html_path = os.path.abspath(os.path.join(temp_dir, "speed_read_export.html"))
         pdf_path = os.path.abspath(os.path.join(temp_dir, "speed_read_export.pdf"))
         with open(html_path, "w", encoding="utf-8") as file_obj:
@@ -483,16 +503,18 @@ def _export_pdf(document, workspace_root, quick_reading_cache_dir):
             "--disable-gpu",
             "--no-pdf-header-footer",
             f"--user-data-dir={os.path.join(temp_dir, 'browser-profile')}",
-            "--no-sandbox",
+            *(["--no-sandbox"] if os.name != "nt" else []),
             "--disable-dev-shm-usage",
             "--allow-file-access-from-files",
             f"--print-to-pdf={pdf_path}",
             Path(html_path).as_uri(),
         ]
         try:
-            completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=120)
+            completed = _print_pdf(command, windows=os.name == "nt")
+        except subprocess.TimeoutExpired:
+            return _Result(504, {"ok": False, "error": "浏览器生成 PDF 超时，请稍后重试。"})
         except Exception as exc:
-            return _Result(500, {"ok": False, "error": f"调用浏览器生成 PDF 失败: {exc}"})
+            return _Result(500, {"ok": False, "error": f"调用浏览器生成 PDF 失败: {type(exc).__name__}"})
         if completed.returncode != 0 or not os.path.isfile(pdf_path):
             detail = (completed.stderr or completed.stdout or "").strip()
             return _Result(500, {"ok": False, "error": f"浏览器生成 PDF 失败: {detail[:500] or '未输出错误详情'}"})
@@ -662,7 +684,8 @@ def _add_figure_slides(prs, section):
     for index, card in enumerate(section.cards):
         slide = _blank_slide(prs)
         _add_slide_title(slide, section.title, continued=index > 0)
-        _add_textbox(slide, Inches(0.7), Inches(1.18), Inches(12), Inches(0.35), [card.title], size=16, color="111827", bold_first=True)
+        title_lines = _wrap_slide_lines([card.title], width=46)
+        _add_textbox(slide, Inches(0.7), Inches(1.18), Inches(12), Inches(0.35), title_lines[:1], size=16, color="111827", bold_first=True)
         if card.image_path:
             max_w = Inches(5.7)
             max_h = Inches(4.45)
@@ -674,7 +697,22 @@ def _add_figure_slides(prs, section):
             placeholder.fill.fore_color.rgb = _ppt_rgb("eef2f7")
             placeholder.line.color.rgb = _ppt_rgb(BORDER)
             _add_textbox(slide, Inches(2.45), Inches(3.38), Inches(2.2), Inches(0.4), ["截图缺失"], size=14, color=MUTED)
-        _add_textbox(slide, Inches(6.65), Inches(1.72), Inches(5.75), Inches(4.6), _card_lines(card), size=14)
+        paragraphs = title_lines[1:] + _card_lines(card)
+        first, remaining = [], []
+        for paragraph in paragraphs:
+            lines = textwrap.wrap(paragraph, width=25, drop_whitespace=False)
+            take = min(13 - len(first), len(lines))
+            first.extend(lines[:take])
+            if take < len(lines):
+                remaining.append("".join(lines[take:]))
+        _add_textbox(slide, Inches(6.65), Inches(1.72), Inches(5.75), Inches(4.6), first, size=14)
+        # Keep the illustration on its first slide and use the full width thereafter.
+        rows = _wrap_slide_lines(remaining, width=50)
+        for start in range(0, len(rows), 15):
+            slide = _blank_slide(prs)
+            _add_slide_title(slide, section.title, continued=True)
+            _add_textbox(slide, Inches(0.7), Inches(1.18), Inches(12), Inches(0.35), title_lines[:1], size=16, bold_first=True)
+            _add_textbox(slide, Inches(0.7), Inches(1.72), Inches(11.9), Inches(5.1), rows[start:start + 15], size=14)
 
 
 def _export_pptx(document, workspace_root, quick_reading_cache_dir):
@@ -726,7 +764,7 @@ def export_speedread(file_key, export_format, workspace_root, metadata_file, qui
         return result
     document = result.payload.get("document")
     if fmt == "pdf":
-        return _export_pdf(document, workspace_root, quick_reading_cache_dir)
+        return _export_pdf(document)
     return _export_pptx(document, workspace_root, quick_reading_cache_dir)
 
 

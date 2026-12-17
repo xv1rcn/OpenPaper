@@ -9,11 +9,15 @@ import queue
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 from urllib.parse import quote
 from uuid import uuid4
 import pymupdf
+
+if __package__:
+    from .bundle_temp import remove_bundle, temporary_bundle
+else:
+    from bundle_temp import remove_bundle, temporary_bundle
 
 
 @contextmanager
@@ -66,7 +70,7 @@ def running(bundle, root):
 
 def main():
     source=Path(sys.argv[1]).resolve()
-    with tempfile.TemporaryDirectory(prefix='openpaper-acceptance-') as temp:
+    with temporary_bundle(prefix='openpaper-acceptance-') as temp:
         root=Path(temp);bundle=root/'应用 A'
         shutil.copytree(source,bundle,symlinks=True)
         with pymupdf.open() as doc:
@@ -88,7 +92,7 @@ def main():
             call('/api/view-state',{'key':'openpaper-reader-'+key,'value':state})
             call('/api/view-state',{'key':'openpaper-reader-'+key+'-zoom','value':'1.25'})
         # Same-version replacement, not a claim of cross-version schema migration.
-        shutil.rmtree(bundle)
+        remove_bundle(bundle)
         bundle=root/'应用 B';shutil.copytree(source,bundle,symlinks=True)
         with running(bundle,root) as call:
             papers=call('/api/library')['papers'];assert len(papers)==1
