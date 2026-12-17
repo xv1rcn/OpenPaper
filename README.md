@@ -1,3 +1,5 @@
+> 桌面版用户请先阅读[升级、备份与卸载](docs/upgrade-uninstall.md)。
+>
 > **桌面版测试说明**　Vue 界面支持浏览器和 Tauri 桌面启动。macOS、Windows、Linux 测试包内置 Python 后端。首次使用桌面版前请阅读[旧书库复制与回退](docs/library-migration.md)，并查看[验收范围与发布限制](docs/pr-readiness.md)。
 >
 > 从源码启动时，先在 `frontend/` 执行 `npm ci && npm run build`，再启动后端并访问 `/app/`。旧页面地址保留兼容跳转。详见[开发与验证](docs/development.md)。

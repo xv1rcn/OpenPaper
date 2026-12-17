@@ -19,6 +19,18 @@ pub fn status_url(failed: bool) -> tauri::Url {
     } else {
         ("正在打开 OpenPaper", "正在启动本地服务…", "")
     };
+    status_page(title, message, action)
+}
+
+pub fn incompatible_url() -> tauri::Url {
+    status_page(
+        "无法安全打开书库或配置",
+        "数据格式较新或文件已损坏。请退出应用并备份数据，再使用兼容版本或恢复升级前的备份。原文件已保留。",
+        "",
+    )
+}
+
+fn status_page(title: &str, message: &str, action: &str) -> tauri::Url {
     let html = format!("<!doctype html><html lang='zh-CN'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>OpenPaper</title><style>html{{color-scheme:light dark}}body{{font:16px/1.7 system-ui;margin:15vh auto;padding:24px;max-width:520px}}h1{{font-size:22px}}a{{color:inherit}}</style><h1>{title}</h1><p>{message}</p>{action}</html>");
     let encoded: String = html.bytes().map(|b| format!("%{b:02X}")).collect();
     format!("data:text/html;charset=utf-8,{encoded}")
@@ -50,7 +62,7 @@ fn is_service_blob(url: &tauri::Url, port: u16) -> bool {
 
 pub fn allow_navigation(app: &AppHandle, url: &tauri::Url) -> bool {
     let state = app.state::<Lifecycle>();
-    if url == &status_url(false) || url == &status_url(true) {
+    if url == &status_url(false) || url == &status_url(true) || url == &incompatible_url() {
         return true;
     }
     if state.failed.load(Ordering::SeqCst) && url.as_str() == "https://openpaper.invalid/restart" {

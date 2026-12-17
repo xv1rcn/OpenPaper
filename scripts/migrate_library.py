@@ -5,7 +5,7 @@ import shutil
 import tempfile
 
 DATA_NAMES = ("papers", "metadata.json", "stats.data.json", ".speedread_cache",
-              ".recycle_bin", ".legacy-speedread-migrated-v1")
+              ".recycle_bin", ".legacy-speedread-migrated-v1", ".openpaper-format.json")
 
 
 def migrate(source, destination):

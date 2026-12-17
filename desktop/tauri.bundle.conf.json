@@ -1,6 +1,13 @@
 {
   "bundle": {
     "active": true,
+    "windows": {
+      "allowDowngrades": false,
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "preserve-data.nsh"
+      }
+    },
     "resources": { "packaged/openpaper-backend/": "backend/" }
   }
 }

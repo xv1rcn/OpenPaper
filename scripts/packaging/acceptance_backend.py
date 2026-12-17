@@ -68,43 +68,54 @@ def running(bundle, root):
         if not proc.stdin.closed:proc.stdin.close()
 
 
+def seed(bundle, root):
+    with pymupdf.open() as doc:
+        for i in range(3):
+            page=doc.new_page();page.insert_text((72,72),f'Acceptance evidence page {i+1}')
+        pdf=doc.tobytes()
+    expected_hash=hashlib.sha256(pdf).hexdigest()
+    with running(bundle,root) as call:
+        imported=call('/api/import-pdf',pdf,True,{'X-File-Name':quote('验收 test.pdf')})
+        imported=json.loads(imported)
+        key=imported['file_key']
+        assert json.loads(call('/api/import-pdf',pdf,True,{'X-File-Name':quote('验收 test.pdf')}))['duplicate']
+        call('/api/update-paper',{'file_key':key,'fields':{'title':'Acceptance paper','notes':'Keep notes after replacement','tags':['验收'],'read':True}})
+        prefs=call('/api/preferences');appearance={**prefs['values'],'theme':'dark'}
+        call('/api/preferences',{'values':appearance,'revision':prefs['revision']})
+        settings=call('/api/settings');provider={**settings['provider'],'apiBaseUrl':'https://example.invalid/v1','model':'acceptance-model'}
+        call('/api/settings',{'provider':provider,'revision':settings['revision']})
+        state=json.dumps({'page':3,'width':60,'showPdf':True})
+        call('/api/view-state',{'key':'openpaper-reader-'+key,'value':state})
+        call('/api/view-state',{'key':'openpaper-reader-'+key+'-zoom','value':'1.25'})
+    return key, expected_hash, appearance, provider
+
+
+def check(bundle, root, expected):
+    key, expected_hash, appearance, provider = expected
+    with running(bundle,root) as call:
+        papers=call('/api/library')['papers'];assert len(papers)==1
+        paper=papers[0]
+        assert paper['title'] == 'Acceptance paper'
+        assert paper['file_key']==key and paper['notes']=='Keep notes after replacement'
+        assert paper['read'] is True and paper['tags']==['验收']
+        assert hashlib.sha256(call('/'+paper['pdf'],raw=True)).hexdigest()==expected_hash
+        assert call('/api/preferences')['values']==appearance
+        settings=call('/api/settings');assert settings['provider']==provider and not settings['hasCredential']
+        states=call('/api/view-state')['values']
+        assert json.loads(states['openpaper-reader-'+key])['page']==3
+        assert states['openpaper-reader-'+key+'-zoom']=='1.25'
+
+
 def main():
     source=Path(sys.argv[1]).resolve()
     with temporary_bundle(prefix='openpaper-acceptance-') as temp:
         root=Path(temp);bundle=root/'应用 A'
         shutil.copytree(source,bundle,symlinks=True)
-        with pymupdf.open() as doc:
-            for i in range(3):
-                page=doc.new_page();page.insert_text((72,72),f'Acceptance evidence page {i+1}')
-            pdf=doc.tobytes()
-        expected_hash=hashlib.sha256(pdf).hexdigest()
-        with running(bundle,root) as call:
-            imported=call('/api/import-pdf',pdf,True,{'X-File-Name':quote('验收 test.pdf')})
-            imported=json.loads(imported)
-            key=imported['file_key']
-            assert json.loads(call('/api/import-pdf',pdf,True,{'X-File-Name':quote('验收 test.pdf')}))['duplicate']
-            call('/api/update-paper',{'file_key':key,'fields':{'title':'Acceptance paper','notes':'Keep notes after replacement','tags':['验收'],'read':True}})
-            prefs=call('/api/preferences');appearance={**prefs['values'],'theme':'dark'}
-            call('/api/preferences',{'values':appearance,'revision':prefs['revision']})
-            settings=call('/api/settings');provider={**settings['provider'],'apiBaseUrl':'https://example.invalid/v1','model':'acceptance-model'}
-            call('/api/settings',{'provider':provider,'revision':settings['revision']})
-            state=json.dumps({'page':3,'width':60,'showPdf':True})
-            call('/api/view-state',{'key':'openpaper-reader-'+key,'value':state})
-            call('/api/view-state',{'key':'openpaper-reader-'+key+'-zoom','value':'1.25'})
+        expected = seed(bundle, root)
         # Same-version replacement, not a claim of cross-version schema migration.
         remove_bundle(bundle)
         bundle=root/'应用 B';shutil.copytree(source,bundle,symlinks=True)
-        with running(bundle,root) as call:
-            papers=call('/api/library')['papers'];assert len(papers)==1
-            paper=papers[0]
-            assert paper['file_key']==key and paper['notes']=='Keep notes after replacement'
-            assert paper['read'] is True and paper['tags']==['验收']
-            assert hashlib.sha256(call('/'+paper['pdf'],raw=True)).hexdigest()==expected_hash
-            assert call('/api/preferences')['values']==appearance
-            settings=call('/api/settings');assert settings['provider']==provider and not settings['hasCredential']
-            states=call('/api/view-state')['values']
-            assert json.loads(states['openpaper-reader-'+key])['page']==3
-            assert states['openpaper-reader-'+key+'-zoom']=='1.25'
+        check(bundle, root, expected)
         print('Packaged acceptance passed: PDF import/dedup/readback, metadata, preferences, provider configuration, reader state, restart and same-version replacement')
 
 

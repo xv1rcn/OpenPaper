@@ -10,6 +10,17 @@ use std::{
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 mod lifecycle;
 use lifecycle::Lifecycle;
+#[derive(Debug)]
+struct IncompatibleData;
+
+impl std::fmt::Display for IncompatibleData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Unsupported or damaged desktop data")
+    }
+}
+
+impl std::error::Error for IncompatibleData {}
+
 struct Backend(Mutex<Option<Child>>);
 impl Drop for Backend {
     fn drop(&mut self) {
@@ -93,14 +104,18 @@ fn launch_backend(
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             if let Ok(value) = serde_json::from_str::<serde_json::Value>(&line) {
+                if value["event"] == "incompatible_data" {
+                    let _ = tx.send(Err(IncompatibleData));
+                    break;
+                }
                 if value["event"] == "ready" {
-                    let _ = tx.send(value["port"].as_u64());
+                    let _ = tx.send(Ok(value["port"].as_u64()));
                 }
             }
         }
     });
     let port = rx
-        .recv_timeout(Duration::from_secs(60))?
+        .recv_timeout(Duration::from_secs(60))??
         .ok_or("Invalid backend readiness")?;
     if !(1..=65535).contains(&port) {
         return Err("Invalid backend port".into());
@@ -168,7 +183,13 @@ fn main() {
                 }
                 Err(error) => {
                     eprintln!("OpenPaper backend startup failed: {error}");
-                    lifecycle::backend_failed(&handle);
+                    if error.is::<IncompatibleData>() {
+                        if let Some(window) = handle.get_webview_window("main") {
+                            let _ = window.navigate(lifecycle::incompatible_url());
+                        }
+                    } else {
+                        lifecycle::backend_failed(&handle);
+                    }
                 }
             });
             Ok(())

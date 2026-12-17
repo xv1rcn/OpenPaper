@@ -35,6 +35,7 @@ from backend.watcher import PDFHandler
 from backend.runtime.paths import RuntimePaths
 from backend.runtime.files import public_file
 from backend.runtime.bootstrap import bootstrap
+from backend.runtime.compatibility import prepare_desktop_data
 from backend.library.scanner import scan_library
 from backend.library.locking import library_lock
 from backend.library.importer import import_pdf, PDFImportError, MAX_PDF_BYTES
@@ -690,8 +691,16 @@ def main(argv=None):
     if not 0 <= args.port <= 65535:
         parser.error("port must be between 0 and 65535")
     paths = RuntimePaths.resolve(args.library_root, args.resource_root)
+    settings = SettingsStore(args.config_root)
+    if args.desktop:
+        try:
+            prepare_desktop_data(paths, settings)
+        except SettingsError as exc:
+            if args.ready_json:
+                print(json.dumps({"event": "incompatible_data"}), flush=True)
+            parser.exit(1, str(exc) + "\n")
     try:
-        httpd = create_server(paths, args.port, SettingsStore(args.config_root), desktop_token)
+        httpd = create_server(paths, args.port, settings, desktop_token)
     except OSError as exc:
         parser.exit(1, f"无法绑定 127.0.0.1:{args.port}: {exc}\n")
 
