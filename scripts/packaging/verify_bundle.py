@@ -13,6 +13,15 @@ else:
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def verify_macos_signature(app):
+    # The frozen executable lives under Resources, outside standard nested-code
+    # locations. Verify its own signature as well as the outer resource seal.
+    helper = app / 'Contents/Resources/backend/openpaper-backend'
+    for path in (app, helper):
+        subprocess.run(['codesign', '--verify', '--strict', '--deep', '--verbose=2',
+                        str(path)], check=True, timeout=120)
+
+
 def smoke(directory):
     executable = 'openpaper-backend.exe' if os.name == 'nt' else 'openpaper-backend'
     matches = list(directory.rglob(executable))
@@ -28,7 +37,9 @@ def main():
     kind = sys.argv[1]
     bundle = ROOT / 'desktop/target/release/bundle'
     if kind == 'app':
-        smoke(bundle / 'macos/OpenPaper.app')
+        app = bundle / 'macos/OpenPaper.app'
+        verify_macos_signature(app)
+        smoke(app)
     elif kind == 'deb':
         packages = list((bundle / 'deb').glob('*.deb'))
         if len(packages) != 1:

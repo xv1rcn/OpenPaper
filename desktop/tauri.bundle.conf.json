@@ -1,6 +1,9 @@
 {
   "bundle": {
     "active": true,
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "windows": {
       "allowDowngrades": false,
       "nsis": {

@@ -66,13 +66,36 @@ cargo tauri build --config tauri.bundle.conf.json --bundles app
 
 最后一条适用于 macOS，需事先安装 Tauri CLI 2（`cargo install tauri-cli --version 2.11.4 --locked`）。输出为 `desktop/target/release/bundle/macos/OpenPaper.app`，可搬移后启动，无需用户安装 Python、Node.js、Rust 或保留源码。Windows NSIS 和 Linux deb 测试包由 CI 构建并验证所含后端，尚不视为已完成各平台实机支持验收。
 
-应用包不包含用户论文、密钥或配置，也不包含 Chromium。当前 PDF 导出仍依赖系统安装的 Chrome / Edge / Chromium；PDF 阅读本身使用包内 PDF.js。macOS 本地构建未做 Developer ID 签名和公证，不是面向他人的正式发行包。
+应用包不包含用户论文、密钥或配置，也不包含 Chromium。当前 PDF 导出仍依赖系统安装的 Chrome / Edge / Chromium；PDF 阅读本身使用包内 PDF.js。macOS 测试构建使用 ad hoc 签名，仅供测试。
 
 打包冒烟测试将整个后端移至中文/空格目录，从源码目录之外启动，验证依赖加载、会话鉴权、前端入口及入口引用资源、书库 API 和管道关闭退出。它不调用模型、不写入系统凭据库，也不替代交互与安装卸载测试。
 
 macOS 默认使用轮询监控，规避 FSEvents 事件流无法启动后停止阶段的原生段错误。Windows/Linux 默认原生监控；`OPENPAPER_POLLING_WATCHER=1` 强制轮询，`=0` 显式启用原生模式。轮询间隔两秒，会增加目录扫描开销与检测延迟。
 
 原生验收：已通过原生应用控制观察到 release OpenPaper.app 的书库窗口正常加载。此前启动测试可能被手动关闭，原因未确认；不作为启动故障结论。后续已完成合成 PDF 导入、单页阅读、真实模型调用与退出重启后凭据复用；多页交互及新生命周期提示仍待验收。
+
+## macOS 签名验证
+
+测试构建由 Tauri 在资源装入后使用 `signingIdentity: "-"` 签署整个应用。只有链接器生成的主程序签名时，应用缺少资源封印，严格校验会失败。无需给 PR 工作流提供开发者证书或私钥。
+
+从仓库根目录执行以下命令。第一步校验应用及 Resources 内的冻结后端，并执行包内回归。第二步将刚生成的归档解压至临时目录，重复两项签名检查。任一步失败都不会进入 CI 上传步骤。
+
+```sh
+python scripts/packaging/verify_bundle.py app
+python scripts/packaging/collect_artifacts.py app
+```
+
+下载后可在空目录内独立核对：
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt
+tar -xzf OpenPaper-macos-arm64.tar.gz
+codesign --verify --deep --strict --verbose=2 OpenPaper.app
+codesign --verify --deep --strict --verbose=2 OpenPaper.app/Contents/Resources/backend/openpaper-backend
+codesign -dv --verbose=2 OpenPaper.app
+```
+
+`Signature=adhoc` 只提供本地完整性检查。公开发行需要在独立的可信构建环境使用 Developer ID Application 身份，按从内到外的顺序签署嵌套代码与外层应用，并完成公证、装订和带隔离属性的下载启动测试。不可把临时签名验证通过当作发行通过。参考 [Tauri macOS 签名指南](https://v2.tauri.app/distribute/sign/macos/) 和 [Apple 公证说明](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)。
 
 ## CI 测试包下载
 
@@ -82,7 +105,7 @@ Desktop build 工作流在每次 push / PR（也支持手动运行）中分别�
 | --- | --- | --- |
 | Windows runner 架构 | NSIS `.exe` 安装程序 | 临时目录静默安装，验证安装后的后端，再执行卸载 |
 | Ubuntu 24.04 runner 架构 | `.deb` | 解包后验证所含后端；尚非系统级安装验收 |
-| macOS runner 架构 | `.app` 的 `.tar.gz` | 验证应用内后端；压缩保留符号链接和执行权限 |
+| macOS runner 架构 | `.app` 的 `.tar.gz` | 验证包内后端，压缩前与解压后均检查应用及后端签名 |
 
 在 GitHub Actions 的 Desktop build 运行页面底部下载对应 `OpenPaper-平台-架构-提交` artifact，保留 14 天；其中包含安装包和 `SHA256SUMS.txt`。压缩包是 GitHub Artifact 外层 ZIP，macOS 还需解开其中的 tar.gz。产物用于测试，不会自动发布 GitHub Release，也尚未配置发行签名/公证。
 

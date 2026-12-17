@@ -3,7 +3,9 @@ import hashlib
 from pathlib import Path
 import platform
 import shutil
+import subprocess
 import sys
+import tempfile
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +17,14 @@ if kind == 'app':
     target = output / f'OpenPaper-macos-{platform.machine()}.tar.gz'
     with tarfile.open(target, 'w:gz') as archive:
         archive.add(source / 'macos/OpenPaper.app', arcname='OpenPaper.app')
+    if __package__:
+        from .verify_bundle import verify_macos_signature
+    else:
+        from verify_bundle import verify_macos_signature
+    # Check the actual archive before publishing its checksum or uploading it.
+    with tempfile.TemporaryDirectory(prefix='openpaper-archive-') as folder:
+        subprocess.run(['tar', '-xzf', str(target), '-C', folder], check=True, timeout=180)
+        verify_macos_signature(Path(folder) / 'OpenPaper.app')
     artifacts = [target]
 else:
     extension = '*.deb' if kind == 'deb' else '*.exe'
