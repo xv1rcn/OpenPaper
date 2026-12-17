@@ -1,8 +1,6 @@
-> 桌面化开发分支：已提供 Vue 论文库。先在 `frontend/` 执行 `npm ci && npm run build`，启动后端后访问 `/app/`。首页、旧速读与统计链接统一跳转 Vue；旧页面源码已移除，旧 URL 保留兼容跳转。详见 [开发说明](docs/development.md) 与 [实施计划](docs/implementation-plan.md)。
-
-> **本 fork 正在迭代本地桌面版。** 已确定 Tauri + Vue 3 + Vite + Python；Readest 仅作交互参考。
-> 当前完成运行路径与启动基础改造，尚未提供新桌面 UI 或安装包。
-> [架构决策](docs/architecture/0001-local-desktop.md) · [迭代计划](docs/implementation-plan.md) · [开发与验证](docs/development.md)
+> **桌面版测试说明**　Vue 界面支持浏览器和 Tauri 桌面启动。macOS、Windows、Linux 测试包内置 Python 后端。首次使用桌面版前请阅读[旧书库复制与回退](docs/library-migration.md)，并查看[验收范围与发布限制](docs/pr-readiness.md)。
+>
+> 从源码启动时，先在 `frontend/` 执行 `npm ci && npm run build`，再启动后端并访问 `/app/`。旧页面地址保留兼容跳转。详见[开发与验证](docs/development.md)。
 
 # 📚 OpenPaper
 
@@ -36,7 +34,7 @@
 
 ### 可视化统计面板
 
-> 独立页面展示论文库全貌：累计增长曲线、月度新增、标签分布、已读进度……
+> 统计面板展示论文库全貌：累计增长曲线、月度新增、标签分布、已读进度……
 
 ![](_docs/screenshot-stats.png)
 
@@ -47,7 +45,7 @@
 ### 第一步：克隆仓库
 
 ```bash
-git clone https://github.com/TsingPig/OpenPaper.git
+git clone https://github.com/RunminG-Lab/OpenPaper.git
 cd OpenPaper
 ```
 
@@ -64,11 +62,11 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-> **最低要求**：Python 3.8+。建议始终在项目 `.venv` 中启动 OpenPaper，避免误用全局 Python 导致依赖不一致。
+> CI 验证了 Python 3.10 和 3.12。建议始终在项目 `.venv` 中启动 OpenPaper，避免误用全局 Python 导致依赖不一致。
 
 ### 第三步：安装 PDF 工具链
 
-普通论文管理只需要 Python 依赖；如果要使用 AI 速读的**图表解读、PDF 截图和导出**，新机器还必须安装 Poppler 工具链。
+PDF 阅读使用随前端打包的 PDF.js。速读提取支持 PyMuPDF 和 Poppler，导出 PDF 需要 Chrome、Edge 或 Chromium。以下为可选的 Poppler 安装步骤。
 
 Windows 推荐使用 winget：
 
@@ -222,7 +220,7 @@ some-paper-ase2023.pdf              → ASE 2023
 - [VectorEngine](https://vectorengine.cn/)：`gpt-4o`，支持多模态
 - 本地 [Ollama](https://ollama.com/)：`http://127.0.0.1:11434/v1`，无需联网
 
-速读结果的文字 JSON 与页面截图都持久化缓存在 `papers/.quick_reading_cache/` 目录，重新打开页面无需再次生成。已生成的速读会打开到 `quick-reading.html?file_key=...` 独立页面；若需刷新，点击 **重新生成** 后先确认本次生成配置。
+速读结果的文字 JSON 与页面截图都持久化缓存在 `papers/.quick_reading_cache/` 目录，重新打开页面无需再次生成。旧速读链接会跳转到 Vue 阅读页；若需刷新，点击 **重新生成** 后先确认本次生成配置。
 
 ### 速读摘要结构
 

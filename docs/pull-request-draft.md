@@ -1,45 +1,51 @@
 # 标题
 
-Introduce a local desktop application with Vue, Tauri, and a bundled Python backend
+feat: 引入 Vue 与 Tauri 桌面版，内置 Python 后端并保留浏览器入口
 
 # 描述
 
-The application previously relied on standalone browser pages and browser-local configuration. This change provides a unified Vue library and reader, persistent local settings, OS credential storage, and a Tauri desktop application with a bundled Python backend. Existing browser startup remains available, and legacy page URLs redirect to the new frontend.
+## 变更说明
 
-The desktop host starts an authenticated loopback service on a dynamic port, manages its shutdown, reports startup/runtime failures, and asks before discarding unsaved edits. User data is stored outside the installation directory. An offline migration utility copies legacy libraries into a new destination without overwriting existing libraries or copying credential references.
+这个 Draft PR 将书库、阅读、速读和统计整合到同一个 Vue 应用。用户可以继续通过浏览器访问，也可以启动内置 Python 后端的桌面程序。希望先请维护者审阅**旧书库迁移、凭据存储与桌面进程生命周期**。
 
-## Scope
+- Tauri 在动态端口启动本机服务，建立经过验证的会话，并在后端意外退出时提供恢复入口。退出或重启前检查未保存的修改。
+- PDF.js 支持本地阅读、搜索和进度恢复。修复 WebKitGTK 兼容性、Linux 下载和 Windows 导出超时问题，并为打包测试中的临时文件占用增加限时重试。
+- 浏览器旧链接跳转到 Vue 页面。从源码运行需先构建前端。阅读器布局重设计留在独立分支。
 
-- Vue library, settings, import/export, statistics, recycle bin and PDF.js reader replacing the legacy frontend.
-- Persistent preferences and reader state; API keys stored through OS credential adapters.
-- Tauri/Python lifecycle, loopback session isolation and packaged runtime resources.
-- macOS app, Windows NSIS and Ubuntu 24.04 deb test artifacts.
-- Legacy data migration, compatibility redirects, automated tests and documentation.
+## 变更动机与背景
 
-The planned reader information-architecture redesign is excluded and preserved on `feat/reader-redesign`.
+旧页面分别管理界面和浏览器本地配置。桌面服务每次启动可能使用不同端口，因此将偏好、书库和阅读状态保存在安装目录之外，API 密钥交给系统凭据库。
 
-## Validation
+**迁移影响**　桌面版默认使用独立书库。请先备份，再用 `scripts/migrate_library.py` 离线复制到新目录。工具拒绝覆盖已有目标，保留源库用于回退。旧浏览器中的模型配置和密钥需重新设置。详见[迁移与回退说明](https://github.com/xv1rcn/OpenPaper/blob/49c256c/docs/library-migration.md)。
 
-For code commit `7d21b1f`:
+## 测试方式
 
-- Frontend: 9 unit tests and 26 browser workflows passed.
-- Backend: Windows, macOS and Linux with Python 3.10/3.12 passed.
-- Desktop: all three platform package jobs passed, including lifecycle origin restriction tests and packaged backend verification.
-- Local macOS: 81 backend tests, frontend production build, Rust lifecycle test and packaged integration acceptance passed.
-- Packaged acceptance covers import/deduplication, metadata, settings, reader state, restart and same-version executable replacement. It does not establish cross-version upgrade safety.
+以下为 fork 提交 `49c256c` 的结果，后续收尾提交只更新文档。
 
-CI: [frontend](https://github.com/xv1rcn/OpenPaper/actions/runs/45099701351), [backend](https://github.com/xv1rcn/OpenPaper/actions/runs/45099701177), [desktop](https://github.com/xv1rcn/OpenPaper/actions/runs/45099701271).
+| 检查 | 结果 |
+| --- | --- |
+| [前端](https://github.com/xv1rcn/OpenPaper/actions/runs/50075440420) | 生产构建、9 项单元测试、27 项 Chromium 测试通过 |
+| [后端](https://github.com/xv1rcn/OpenPaper/actions/runs/50075440545) | Windows、macOS、Ubuntu × Python 3.10、3.12 六组通过。Windows 虚拟机受权限限制的 5 项符号链接测试在 CI 上通过 |
+| [桌面打包](https://github.com/xv1rcn/OpenPaper/actions/runs/50075440429) | macOS ARM64 app、Windows x64 NSIS 和 Linux amd64 deb 通过打包及包内后端验收 |
 
-## Remaining acceptance and release limits
+本地分阶段检查了阅读进度、文件定位、PDF/PPTX 下载、草稿保护和故障恢复。另从 macOS CI 包提取后端，复测了启动、导入去重、配置、重启和同版本替换。
 
-Release packages from 784f850 passed local packaged-backend regression on macOS ARM64, Ubuntu ARM64 (extracted deb) and Windows 11 ARM64 (x64 MinGW NSIS install and uninstall). The NSIS test now retries transient locks on the uninstaller. Local results include 27 Chromium tests, 9 frontend unit tests, 2 Rust tests and 86 backend tests each on macOS and Ubuntu. Windows had 80 passes, one skip and five symlink privilege errors. Manual desktop dispatch recovered after the initial HTTP 422. Check all three workflows on the latest push. The earlier CI runs do not validate these packages.
+**仍需验证**
 
-On December 17, native macOS checks passed in stages after local fixes for startup, session redirects, Cmd+Q and truncated figure descriptions. Checks covered multi-page reading, restart persistence, Finder selection, three synthetic cache variants and PDF/PPTX downloads. All 80 numbered samples survived export and rendering. Local backend tests passed (82). The CI runs above predate these changes. Keep this PR in draft pending fresh CI, a single-build retest and the remaining platform checks below.
+- 原始 macOS CI 应用未通过严格签名检查。发布前需处理签名和公证，并用同一候选构建复测原生启动和恢复流程。
+- Ubuntu 需补系统安装与默认登录密钥环测试。Windows 需用 CI 安装包复测高负载导出及退出。
+- 跨版本升级、卸载时的数据保留策略仍待验证。导出 PDF 依赖 Chrome、Edge 或 Chromium。
 
-On Ubuntu 24.04 ARM64, the PDF.js compatibility build restored native rendering on WebKitGTK 2.48. A regression test reproduced the missing `getOrInsertComputed` error on the old assets. The Linux navigation handler now accepts canonical object URLs from the active local service once the UI is ready. Native tests across successive builds covered page restoration, search, file selection in Nautilus, downloads, PDF reimport, draft protection, recovery and exit. Both exports retained all 80 numbered groups. The final extracted deb passed packaged checks. Secret Service passed in an isolated session with a temporary keyring. The desktop login keyring remained locked. System installation and the default keyring remain pending.
+## 变更类型
 
-On Windows 11 ARM64, the portable x64 MinGW build passed staged WebView2 and WinVault checks. We isolated Edge printing, shortened shutdown polling and added bounded retries for locked files in packaging tests. Two native PDF downloads retained all 80 groups. Reimport, Explorer selection and recovery after backend failure passed. Four shutdown and cleanup runs passed despite transient file locks. The original high load was not reproduced. Retest with an updated MSVC / NSIS build. Six targeted Windows tests and 86 macOS backend tests passed. Five tests in an earlier Windows suite required unavailable symlink privileges.
+- [x] Bug 修复
+- [x] 新功能
+- [x] 破坏性变更（旧静态页面移除，源码启动和书库配置流程有变化）
 
-Artifacts are unsigned test builds. macOS notarization, cross-version installer upgrades, uninstall data policies and older Linux distribution compatibility are not established. PDF export needs an installed Chrome/Edge/Chromium; PDF reading uses bundled PDF.js. macOS defaults to polling file observation after an isolated FSEvents startup/shutdown crash was reproduced.
+## 检查清单
 
-See `docs/library-migration.md`, `docs/native-acceptance.md` and `docs/pr-readiness.md` for migration, acceptance criteria and remaining evidence.
+- [ ] 代码遵循本项目代码风格。
+- [x] 本次改动需要更新文档。
+- [x] 已同步更新相关文档。
+- [x] 已添加覆盖本次改动的测试。
+- [ ] 所有新旧测试均已通过。

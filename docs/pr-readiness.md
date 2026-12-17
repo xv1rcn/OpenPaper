@@ -1,8 +1,16 @@
 # 桌面化 PR 收尾清单
 
-## 2026-12-17 最终回归
+## 2026-12-18 · Draft PR 验收状态
 
-[统一构建与实测](native-acceptance.md)覆盖 macOS app、Ubuntu deb 与 Windows NSIS。三包本地回归通过。Windows 全套仍有 5 项符号链接权限错误，GitHub Actions 已恢复手动触发。请按分支最新提交核对三组工作流。暂不标记可合入。
+目标为 `RunminG-Lab/OpenPaper:main`，基线为 `4ac7205`。下表为 fork 提交 `49c256c` 的实际结果。后续文档提交和上游 PR 检查独立计数。
+
+| 工作流 | 验证范围 |
+| --- | --- |
+| [前端通过](https://github.com/xv1rcn/OpenPaper/actions/runs/50075440420) | 生产构建、9 项单元测试、27 项 Chromium 测试 |
+| [后端通过](https://github.com/xv1rcn/OpenPaper/actions/runs/50075440545) | Windows、macOS、Ubuntu 各跑 Python 3.10 和 3.12。Windows 本地受符号链接权限影响的 5 项在 CI 的 Python 3.12 上均通过，另有 1 项按平台跳过 |
+| [桌面构建通过](https://github.com/xv1rcn/OpenPaper/actions/runs/50075440429) | macOS ARM64 app、Windows x64 NSIS、Linux amd64 deb。覆盖 Rust 生命周期测试和包内后端回归 |
+
+三包 SHA-256 和 macOS 原始应用签名失败记录见[原生验收](native-acceptance.md)。保留 Draft，先请上游审阅数据迁移和运行时边界。
 
 ## 范围
 
@@ -16,12 +24,10 @@
 - macOS FSEvents 崩溃的独立最小复现；macOS 默认轮询，保留显式原生诊断开关。
 - 启动状态和失败页；后端退出监测与草稿保留；原生关闭/重启确认桥接，固定 origin 限制，退出等待进程释放配置锁。
 - 文档修正，不再把三平台安装包写成未实现，不再把真实 macOS 模型调用写成未验证。
-- 81 项后端测试通过（本轮未设置强制轮询环境变量），9 项前端单元测试及生产构建通过。Rust 生命周期 origin 限制测试通过。最新前端 CI 的 26 项浏览器流程与 9 项单元测试全部通过；后端 CI 的 Windows、Linux、macOS × Python 3.10/3.12 六组全部通过。
 
 ## 合入前仍需证据
 
-- 历史提交 7d21b1f 的前端、后端及三平台桌面打包 CI 全部通过（2026-11-26 复核）。该结果未覆盖以下本地修复。
-- 2026-12-17 [macOS P0、P1 实测](native-acceptance.md) 分阶段通过。需在包含本地修复的新构建上重新核对 CI 与原生流程。
+- macOS P0、P1 已分阶段通过。用同一构建复核原生启动、异常恢复、草稿保护和退出。
 - Ubuntu ARM64 原生阅读、下载、文件定位、导入和故障恢复分阶段通过。修复 WebKitGTK 2.48 缺少 Map 方法以及 Linux 拦截 Blob 下载的问题。已测隔离 Secret Service，仍需补验默认登录密钥环和系统安装。详见[平台记录](native-acceptance.md)。
 - Windows 11 ARM64 上的 x64 便携版已测 WinVault、阅读、两次 PDF 下载、重新导入、资源管理器定位和异常恢复。四轮退出和临时文件清理通过。需补同等高负载和最新 MSVC / NSIS 构建验证。
 - 已检查三种合成缓存和超长图表导出。真实历史库的异构数据覆盖有限。
@@ -39,15 +45,4 @@
 
 代码规模较大，应明确本 PR 是架构迁移，并将阅读器重新设计保持独立。不能在实机证据补齐前宣称三平台全面可用。
 
-## 验证链接
-
-- 前端（通过）：https://github.com/xv1rcn/OpenPaper/actions/runs/45099701351
-- 后端六组矩阵（通过）：https://github.com/xv1rcn/OpenPaper/actions/runs/45099701177
-- 三平台桌面包（全部通过）：https://github.com/xv1rcn/OpenPaper/actions/runs/45099701271
-- 本地最新 macOS 应用包已重建，默认环境下包内冒烟和导入/保存/重启/同版本替换验收通过。
-
-此前两个旧提交的桌面构建已取消，以释放资源给最新提交；取消不是成功。首次新增 E2E 的宿主信号模拟导致 Chromium 网络错误页，已改为保留文档的 204 响应模拟，最终 26 项通过。此模拟测试不是 Tauri 原生实机验证。
-
-## 2026-11-26 原生验收尝试
-
-应用控制连接再次超时；备用 System Events 返回 -10827，执行环境禁止查询进程。未启动故障注入、未终止个人应用或后端，个人论文库与模型配置未改动。可复现的隔离测试步骤见 [native-acceptance.md](native-acceptance.md)。PR 标题与描述草稿见 [pull-request-draft.md](pull-request-draft.md)，尚未发布 PR。
+详见[书库迁移与回退](library-migration.md)、[原生验收记录](native-acceptance.md)和[PR 描述](pull-request-draft.md)。

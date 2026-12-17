@@ -1,8 +1,20 @@
 # 原生生命周期验收
 
+## 2026-12-18 · CI 构建 49c256c
+
+[三平台打包](https://github.com/xv1rcn/OpenPaper/actions/runs/50075440429)已通过。macOS ARM64 任务早期因运行器不足取消，第三次构建成功。三份测试包均已下载，按包内 SHA-256 清单核对通过。本地目录为 `desktop/artifacts/ci-49c256c/`，产物不进 Git。
+
+| CI 产物 | SHA-256 |
+| --- | --- |
+| OpenPaper-macos-arm64.tar.gz | `6783ed824044fd92241257d87942811b96d411aba3c111949a021a380189d566` |
+| OpenPaper_0.1.0_x64-setup.exe | `2da747eeb3c14697d4deb08007a686ef59c43fc50b64bb5119038c6e59844072` |
+| OpenPaper_0.1.0_amd64.deb | `7d99e5fa286f770f9ee482bdf5d395089a8d888e08c3d308a7aa49385241bcfb` |
+
+macOS 外层 ZIP 的 SHA-256 与 GitHub 上传日志一致。解压后确认宿主为 ARM64，并从原包提取后端，在本机通过独立启动、会话、资源加载、关闭、PDF 导入去重、元数据、偏好、阅读进度、重启与同版本替换检查。未修改原始应用签名。对解压后的应用执行 `codesign --verify --strict --deep` 失败，提示 `code has no resources but signature indicates they must be present`。本次未验证 Finder 启动和 Gatekeeper 放行。下文临时签名通过的本地构建与此 CI 产物不同。
+
 ## 2026-12-17 · 三平台统一构建与包内回归
 
-三个 Release 包使用提交 `784f850` 的源码、同一份前端生产构建和锁定的 Rust 依赖。后续修改只涉及验收脚本与文档。本地交付目录为 `desktop/artifacts/regression-784f850/packages/`，包含 SHA256SUMS.txt。以下结果优先于各平台早期测试包记录。
+三个 Release 包使用提交 `784f850` 的源码、同一份前端生产构建和锁定的 Rust 依赖。后续修改只涉及验收脚本与文档。本地交付目录为 `desktop/artifacts/regression-784f850/packages/`，包含 SHA256SUMS.txt。以下结果仅适用于该批本地构建。
 
 | 包 | 结果 |
 | --- | --- |
