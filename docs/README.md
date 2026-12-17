@@ -1,6 +1,6 @@
 # OpenPaper 工作索引与下一步
 
-2026-12-17 更新。macOS P0 和 P1 在本地修复后分阶段通过。Ubuntu ARM64 已修复 PDF.js 兼容性和原生下载问题，桌面主流程分阶段通过。Windows 11 ARM64 上的 x64 便携版已通过 PDF 下载、临时文件清理和退出复测。详见[原生实测](native-acceptance.md)。历史 CI 和 `desktop/artifacts/p1-macos/OpenPaper.app` 均未覆盖最新阅读器修复。
+2026-12-17 更新。三平台统一构建见[包内回归记录](native-acceptance.md)，本地包在 `desktop/artifacts/regression-784f850/packages/`。GitHub Actions 触发受阻。下文 P1 包只用于追溯历史验收。macOS P0 和 P1 在本地修复后分阶段通过。Ubuntu ARM64 已修复 PDF.js 兼容性和原生下载问题，桌面主流程分阶段通过。Windows 11 ARM64 上的 x64 便携版已通过 PDF 下载、临时文件清理和退出复测。详见[原生实测](native-acceptance.md)。历史 CI 和 `desktop/artifacts/p1-macos/OpenPaper.app` 均未覆盖最新阅读器修复。
 
 ## 从哪里接手
 
@@ -29,7 +29,7 @@
 
 1. **P0 · 已完成。** 原包失败，启动页、会话跳转和 macOS 退出菜单修复后分阶段通过 A–C。正式打包后用同一构建回归三项。
 2. **P1 · macOS 已完成。** D 项及三种合成缓存通过。修复图表长说明截断、幻灯片续排和 PDF 空尾页后，核对了两种原生下载文件的渲染结果。
-3. **P1 · Ubuntu 和 Windows 补验。** 用 `desktop/artifacts/ubuntu-arm64/OpenPaper_0.1.0_arm64-p1.deb` 验证系统安装和可解锁测试账户的默认凭据库。旧版无 -p1 后缀，下载会失败。Windows 当前包为 `desktop/artifacts/windows-x64/OpenPaper-0.1.0-windows-x64-p1.zip`。下一步用最新 MSVC / NSIS 构建复测，并补高负载下的导出和退出。
+3. **P1 · Ubuntu 和 Windows 补验。** 用 `desktop/artifacts/ubuntu-arm64/OpenPaper_0.1.0_arm64-p1.deb` 验证系统安装和可解锁测试账户的默认凭据库。旧版无 -p1 后缀，下载会失败。Windows 早期便携包为 `desktop/artifacts/windows-x64/OpenPaper-0.1.0-windows-x64-p1.zip`。下一步用最新 MSVC / NSIS 构建复测，并补高负载下的导出和退出。
 4. **P2 · 整理审阅材料。** 每个平台分别填写原生验收表，附提交、系统版本、预期、实测和脱敏证据。失败项先保留最小复现，修复后复测受影响流程并核对新提交的 CI。同步收尾清单和英文草稿，确认目标仓库与基线后再按授权创建 Draft。原生与兼容性缺口关闭后再转为可审阅。
 
 签名、公证、跨版本升级、卸载数据策略及更旧 Linux 发行版兼容性单列为发布前任务。

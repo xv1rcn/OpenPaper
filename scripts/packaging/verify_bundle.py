@@ -5,6 +5,11 @@ import subprocess
 import sys
 import tempfile
 
+if __package__:
+    from .bundle_temp import temporary_bundle
+else:
+    from bundle_temp import temporary_bundle
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -35,7 +40,7 @@ def main():
         installers = list((bundle / 'nsis').glob('*.exe'))
         if len(installers) != 1:
             raise RuntimeError('Expected exactly one NSIS installer')
-        with tempfile.TemporaryDirectory(prefix='openpaper-install-') as temp:
+        with temporary_bundle(prefix='openpaper-install-') as temp:
             destination = Path(temp) / 'OpenPaper'
             # NSIS requires /D to be last, unquoted, even when the path contains spaces.
             command = f'"{installers[0]}" /S /D={destination}'

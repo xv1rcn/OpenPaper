@@ -1,5 +1,9 @@
 # 桌面化 PR 收尾清单
 
+## 2026-12-17 最终回归
+
+[统一构建与实测](native-acceptance.md)覆盖 macOS app、Ubuntu deb 与 Windows NSIS。三包本地回归通过。Windows 全套仍有 5 项符号链接权限错误，GitHub Actions 拒绝触发，旧版 CI 结果仅供参考。暂不标记可合入。
+
 ## 范围
 
 本 PR：单用户本地应用、Vue 统一入口、Tauri/Python 打包与生命周期、系统凭据库、配置持久化、旧入口兼容、PDF.js、数据迁移及回归。

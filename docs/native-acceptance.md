@@ -1,5 +1,21 @@
 # 原生生命周期验收
 
+## 2026-12-17 · 三平台统一构建与包内回归
+
+三个 Release 包使用提交 `784f850` 的源码、同一份前端生产构建和锁定的 Rust 依赖。后续修改只涉及验收脚本与文档。本地交付目录为 `desktop/artifacts/regression-784f850/packages/`，包含 SHA256SUMS.txt。以下结果优先于各平台早期测试包记录。
+
+| 包 | 结果 |
+| --- | --- |
+| OpenPaper-macos-arm64.tar.gz | 原始 app 资源签名不完整。副本做 ad hoc 签名，重新解压后通过 codesign 深度严格检查与包内回归。未做 Developer ID 签名和公证 |
+| OpenPaper_0.1.0_arm64.deb | Ubuntu 24.04 ARM64 虚拟机内构建，dpkg-deb 解包后回归通过。未安装到系统，默认登录密钥环仍待验 |
+| OpenPaper_0.1.0_x64-setup.exe | x64 MinGW 宿主，Windows 内冻结后端，Tauri 跨平台生成未签名 NSIS。Windows 11 ARM64 上静默安装、包内回归、卸载和清理通过。首次卸载后 uninstall.exe 暂时被锁定，验收脚本改用有限重试后同一安装包通过，卸载项消失。未验证 MSVC 和更新器 |
+
+三包都验证了移动到中文路径后的启动、会话、前端资源、PDF 导入与去重、元数据、配置、阅读进度、重启、同版本替换和退出。此次未重新逐项运行下文的图形界面故障注入和高负载导出流程。
+
+本机前端构建、单元测试 9 项、Chromium 27 项、Rust 2 项通过。macOS 与 Ubuntu 后端各 86 项通过。Windows 86 项中 80 项通过，5 项因无权创建符号链接而报 WinError 1314，1 项跳过。未修改 Windows 系统权限。
+
+GitHub 上推送后无对应运行记录，手动触发 Desktop build 两次均收到 HTTP 422（Actions has been disabled for this repository）。权限查询显示 enabled，工作流显示 active。需恢复触发能力并核对最新提交的三个工作流。
+
 2026-12-17 在 macOS 26.5.2（25F84）分阶段完成 A–D。原 Release 包失败，本地修复后通过。2026-11-26 的环境阻塞已解除。
 
 ## 2026-12-17 · Windows 11 ARM64 上的 x64 便携版
