@@ -1,6 +1,6 @@
 # OpenPaper 工作索引与下一步
 
-2026-12-17 更新。三平台统一构建见[包内回归记录](native-acceptance.md)，本地包在 `desktop/artifacts/regression-784f850/packages/`。GitHub Actions 触发受阻。下文 P1 包只用于追溯历史验收。macOS P0 和 P1 在本地修复后分阶段通过。Ubuntu ARM64 已修复 PDF.js 兼容性和原生下载问题，桌面主流程分阶段通过。Windows 11 ARM64 上的 x64 便携版已通过 PDF 下载、临时文件清理和退出复测。详见[原生实测](native-acceptance.md)。历史 CI 和 `desktop/artifacts/p1-macos/OpenPaper.app` 均未覆盖最新阅读器修复。
+2026-12-17 更新。三平台统一构建见[包内回归记录](native-acceptance.md)，本地包在 `desktop/artifacts/regression-784f850/packages/`。GitHub Actions 已恢复手动触发。下文 P1 包只用于追溯历史验收。macOS P0 和 P1 在本地修复后分阶段通过。Ubuntu ARM64 已修复 PDF.js 兼容性和原生下载问题，桌面主流程分阶段通过。Windows 11 ARM64 上的 x64 便携版已通过 PDF 下载、临时文件清理和退出复测。详见[原生实测](native-acceptance.md)。历史 CI 和 `desktop/artifacts/p1-macos/OpenPaper.app` 均未覆盖最新阅读器修复。
 
 ## 从哪里接手
 

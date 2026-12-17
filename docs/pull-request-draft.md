@@ -32,7 +32,7 @@ CI: [frontend](https://github.com/xv1rcn/OpenPaper/actions/runs/45099701351), [b
 
 ## Remaining acceptance and release limits
 
-Release packages from 784f850 passed local packaged-backend regression on macOS ARM64, Ubuntu ARM64 (extracted deb) and Windows 11 ARM64 (x64 MinGW NSIS install and uninstall). The NSIS test now retries transient locks on the uninstaller. Local results include 27 Chromium tests, 9 frontend unit tests, 2 Rust tests and 86 backend tests each on macOS and Ubuntu. Windows had 80 passes, one skip and five symlink privilege errors. GitHub rejected desktop dispatch with HTTP 422. The earlier CI runs do not validate these packages.
+Release packages from 784f850 passed local packaged-backend regression on macOS ARM64, Ubuntu ARM64 (extracted deb) and Windows 11 ARM64 (x64 MinGW NSIS install and uninstall). The NSIS test now retries transient locks on the uninstaller. Local results include 27 Chromium tests, 9 frontend unit tests, 2 Rust tests and 86 backend tests each on macOS and Ubuntu. Windows had 80 passes, one skip and five symlink privilege errors. Manual desktop dispatch recovered after the initial HTTP 422. Check all three workflows on the latest push. The earlier CI runs do not validate these packages.
 
 On December 17, native macOS checks passed in stages after local fixes for startup, session redirects, Cmd+Q and truncated figure descriptions. Checks covered multi-page reading, restart persistence, Finder selection, three synthetic cache variants and PDF/PPTX downloads. All 80 numbered samples survived export and rendering. Local backend tests passed (82). The CI runs above predate these changes. Keep this PR in draft pending fresh CI, a single-build retest and the remaining platform checks below.
 

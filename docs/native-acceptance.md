@@ -14,7 +14,7 @@
 
 本机前端构建、单元测试 9 项、Chromium 27 项、Rust 2 项通过。macOS 与 Ubuntu 后端各 86 项通过。Windows 86 项中 80 项通过，5 项因无权创建符号链接而报 WinError 1314，1 项跳过。未修改 Windows 系统权限。
 
-GitHub 上推送后无对应运行记录，手动触发 Desktop build 两次均收到 HTTP 422（Actions has been disabled for this repository）。权限查询显示 enabled，工作流显示 active。需恢复触发能力并核对最新提交的三个工作流。
+GitHub 上推送后无对应运行记录，手动触发 Desktop build 两次均收到 HTTP 422（Actions has been disabled for this repository）。权限查询显示 enabled，工作流显示 active。重新启用后，手动请求返回 204，GitHub 为 `2f2ac93` 创建了[桌面构建](https://github.com/xv1rcn/OpenPaper/actions/runs/50075275734)。前后端测试使用 push 或 pull_request 触发。
 
 2026-12-17 在 macOS 26.5.2（25F84）分阶段完成 A–D。原 Release 包失败，本地修复后通过。2026-11-26 的环境阻塞已解除。
 

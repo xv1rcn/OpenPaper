@@ -2,7 +2,7 @@
 
 ## 2026-12-17 最终回归
 
-[统一构建与实测](native-acceptance.md)覆盖 macOS app、Ubuntu deb 与 Windows NSIS。三包本地回归通过。Windows 全套仍有 5 项符号链接权限错误，GitHub Actions 拒绝触发，旧版 CI 结果仅供参考。暂不标记可合入。
+[统一构建与实测](native-acceptance.md)覆盖 macOS app、Ubuntu deb 与 Windows NSIS。三包本地回归通过。Windows 全套仍有 5 项符号链接权限错误，GitHub Actions 已恢复手动触发。请按分支最新提交核对三组工作流。暂不标记可合入。
 
 ## 范围
 
